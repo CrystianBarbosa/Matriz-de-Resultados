@@ -85,7 +85,7 @@ select,input[type=search]{background:var(--surface-2);color:var(--ink);border:1p
 .cb-list li.act{background:var(--hl);color:var(--ink)} .cb-list li.on{font-weight:700;color:var(--ink)}
 .cb-list li.none{color:var(--muted);cursor:default}
 .cb-list mark{background:rgba(245,196,0,.45);color:inherit;border-radius:2px;padding:0 1px}
-#f-geo-q{width:190px} #f-un-q{width:290px}
+select.fs{min-width:120px} #f-geo-q{width:190px} #f-un-q{width:290px}
 .clear{border:0;background:transparent;color:var(--s1);font:inherit;font-size:13px;cursor:pointer;font-weight:600}
 .ctx{margin-left:auto;font-size:12.5px;color:var(--ink-2)} .ctx b{color:var(--ink)}
 .view>*+*{margin-top:16px}
@@ -337,6 +337,9 @@ footer{margin-top:18px;color:var(--muted);font-size:11.5px;text-align:center}
       <div class="fld"><label for="f-geo">Geo</label><select id="f-geo"></select></div>
       <span class="sep"></span>
       <div class="fld"><label for="f-un">Unidade</label><select id="f-un"></select></div>
+      <span class="sep"></span>
+      <div class="fld"><label for="f-ano">Ano</label><select id="f-ano" class="fs"></select></div>
+      <div class="fld"><label for="f-sem">Semestre</label><select id="f-sem" class="fs"></select></div>
       <button class="clear" id="clear" type="button">Limpar filtros</button>
       <span class="ctx" id="ctx"></span>
     </div>
@@ -355,10 +358,11 @@ const root=document.documentElement, V=document.getElementById('view');
 document.getElementById('upd').textContent='Atualizado em '+DATA.gerado;
 document.getElementById('yrs').textContent=`de ${YEARS[0]} a ${YEARS[YEARS.length-1]}`;
 const TABS=[['geral','Geral'],['fa','Frota & Armazém'],['mte','Check MTE'],['man','Manutenção'],['amb','Ambiental']];
-const st={tab:'geral',geo:'',u:'',lvl:'dist',q:'',sort:'last',gsort:'u',gdir:1};
+const st={tab:'geral',geo:'',u:'',ano:'',sem:'',lvl:'dist',q:'',sort:'last',gsort:'u',gdir:1};
 const isL=k=>IND[k].kind==='lvl';
 /* H2 compara com H1 do mesmo ano; H1 compara com H2 do ano anterior */
 const cmpOf=p=>{const [y,s]=p.split(' ');return s==='2H'?`${y} 1H`:`${+y-1} 2H`;};
+const cmpP=p=>{if(!p)return p;const [y,s]=p.split(' ');return st.sem?`${+y-1} ${s}`:cmpOf(p);};
 const UGEO={};UNITS.forEach(u=>{const r=unitRows(u);UGEO[u]=r[r.length-1].geo;});
 const TAB_LBL={dist:'Frota',arm:'Armazém',mte:'Check MTE',man:'Manutenção',amb:'Ambiental'};
 
@@ -374,9 +378,17 @@ function fillUnits(){const us=UNITS.filter(u=>!st.geo||UGEO[u]===st.geo);
   if(st.u&&!us.includes(st.u))st.u='';fUn.value=st.u;}
 fGeo.onchange=()=>{st.geo=fGeo.value;fillUnits();render();saveHash();};
 fUn.onchange=()=>{st.u=fUn.value;render();saveHash();};
-document.getElementById('clear').onclick=()=>{st.geo='';st.u='';fGeo.value='';fillUnits();render();saveHash();};
+document.getElementById('clear').onclick=()=>{st.geo='';st.u='';st.ano='';st.sem='';fGeo.value='';fAno.value='';fSem.value='';fillUnits();render();saveHash();};
+/* filtros de período: Ano e Semestre */
+const fAno=document.getElementById('f-ano'),fSem=document.getElementById('f-sem');
+fAno.innerHTML='<option value="">Todos os anos</option>'+YEARS_ALL.map(y=>`<option value="${y}">${y}</option>`).join('');
+fSem.innerHTML='<option value="">H1 e H2</option><option value="1H">H1</option><option value="2H">H2</option>';
+fAno.onchange=()=>{st.ano=fAno.value;render();saveHash();};fSem.onchange=()=>{st.sem=fSem.value;render();saveHash();};
+function applyPeriods(){PERIODS=PERIODS_ALL.filter(p=>(!st.ano||p.startsWith(st.ano+' '))&&(!st.sem||p.endsWith(st.sem)));
+  if(!PERIODS.length){st.ano='';st.sem='';fAno.value='';fSem.value='';PERIODS=PERIODS_ALL.slice();}
+  YEARS=YEARS_ALL.filter(y=>PERIODS.some(p=>p.startsWith(y+' ')));}
 function pickUnit(u){st.u=u;if(st.geo&&UGEO[u]!==st.geo)st.geo='';fGeo.value=st.geo;fillUnits();render();saveHash();window.scrollTo({top:0,behavior:'smooth'});}
-function saveHash(){const p=new URLSearchParams();if(st.tab!=='geral')p.set('aba',st.tab);if(st.geo)p.set('geo',st.geo);if(st.u)p.set('u',st.u);
+function saveHash(){const p=new URLSearchParams();if(st.tab!=='geral')p.set('aba',st.tab);if(st.geo)p.set('geo',st.geo);if(st.u)p.set('u',st.u);if(st.ano)p.set('ano',st.ano);if(st.sem)p.set('sem',st.sem);
   try{history.replaceState(null,'',p.toString()?'#'+p.toString():location.pathname);}catch(e){}}
 
 /* ---------- combobox com busca: envolve um <select> (que continua guardando o valor) ---------- */
@@ -417,7 +429,8 @@ function makeCombo(sel,ph){
 }
 const syncCombos=()=>COMBOS.forEach(s=>s());
 /* ---------- dados filtrados ---------- */
-const rowsGeo=()=>R.filter(r=>!st.geo||r.geo===st.geo);
+const rowsGeo=()=>R.filter(r=>(!st.geo||r.geo===st.geo)&&PERIODS.includes(r.p));
+const rowsNoP=()=>R.filter(r=>(!st.geo||r.geo===st.geo)&&(!st.u||r.u===st.u));
 const rowsF=()=>rowsGeo().filter(r=>!st.u||r.u===st.u);
 const basePeriod=rows=>{const ps=PERIODS.filter(p=>rows.some(r=>r.p===p));return ps[ps.length-1];};
 const fmtCell=(v,k)=>v===null||v===undefined?'—':isL(k)?'N'+v:fmtPct(v,k==='amb'?1:0);
@@ -437,11 +450,11 @@ function cellHTML(v,k,title){
 
 /* ---------- card de indicador (semestre atual × anterior) ---------- */
 function kpiCard(k,rows,opts={}){
-  const B=basePeriod(rows),C=cmpOf(B),hasC=PERIODS.includes(C),cmpLab=`${pLabel(B)} vs ${pLabel(C)}`;
+  const B=basePeriod(rows),C=cmpP(B),hasC=PERIODS_ALL.includes(C),cmpLab=`${pLabel(B)} vs ${pLabel(C)}`;
   const unitLvl=st.u&&isL(k);let big,cmp;
-  if(unitLvl){const a=(byPeriod(rows,B)[0]||{})[k]??null,b=hasC?((byPeriod(rows,C)[0]||{})[k]??null):null;
+  if(unitLvl){const a=(byPeriod(rows,B)[0]||{})[k]??null,b=hasC?((byPeriod(rowsNoP(),C)[0]||{})[k]??null):null;
     big=a?lvlChip(a):'—';cmp=`<span class="cl">${cmpLab}<small>nível anterior → atual</small></span>`+(a&&b?`<span class="delta ${b>a?'up':b<a?'down':'flat'}">${arrow(b-a)} N${b} → N${a}</span>`:'<span class="delta flat">—</span>');}
-  else{const a=metric(byPeriod(rows,B),k),b=hasC?metric(byPeriod(rows,C),k):null;
+  else{const a=metric(byPeriod(rows,B),k),b=hasC?metric(byPeriod(rowsNoP(),C),k):null;
     big=fmtPct(a);cmp=`<span class="cl">${cmpLab}<small>${pLabel(C)}: <b>${fmtPct(b)}</b></small></span>`+(a!==null&&b!==null?deltaHTML(a-b):'<span class="delta flat">—</span>');}
   const id='sp'+Math.random().toString(36).slice(2,8);
   const tag=opts.link?'a':'div';
@@ -564,7 +577,7 @@ function trajectory(el,k){
 
 /* ---------- evolução semestral por Geo (pequenos múltiplos) ---------- */
 function geoMultiples(el,k){
-  const LP=PERIODS[PERIODS.length-1],CP=cmpOf(LP),hasC=PERIODS.includes(CP);
+  const LP=PERIODS[PERIODS.length-1],CP=cmpP(LP),hasC=PERIODS_ALL.includes(CP);
   const net=PERIODS.map(p=>mean(byPeriod(R,p),k));
   const items=[{g:'Geral',rows:R,net:true},...GEOS.map(g=>({g,rows:R.filter(r=>r.geo===g)}))].map(o=>({...o,
     vals:PERIODS.map(p=>mean(byPeriod(o.rows,p),k)),last:mean(byPeriod(o.rows,LP),k),prev:hasC?mean(byPeriod(o.rows,CP),k):null,n:count(byPeriod(o.rows,LP),k)}));
@@ -599,7 +612,7 @@ function checklistCard(k){
   if(!CK)return;
   const all=ckPeriods(k);if(!all.length)return;
   const unitAuds=st.u?CKA.filter(a=>a.chk===k&&a.u===st.u).sort((a,b)=>a.p.localeCompare(b.p)):[];
-  const opts=st.u?unitAuds.map(a=>a.p):all;
+  const opts=(st.u?unitAuds.map(a=>a.p):all).filter(x=>PERIODS.includes(x));
   const c=document.createElement('div');c.className='card ck';V.appendChild(c);
   const title=`Checklist · ${esc(IND[k].long)}${st.u?' · '+esc(st.u):''}`;
   if(!opts.length){c.innerHTML=`<h2>${title}</h2><p class="cap">Não há respostas do checklist para ${esc(st.u)} na base do app.</p>`;return;}
@@ -766,14 +779,15 @@ function viewCheck(k){
 }
 
 /* ---------- render ---------- */
-function render(){syncCombos();
+function render(){applyPeriods();syncCombos();
   tabsEl.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===st.tab));
   const g=rowsGeo();
   const LP=PERIODS[PERIODS.length-1];
   document.getElementById('sub').innerHTML=[
-    [g.length,'auditorias'],[new Set(g.map(r=>r.u)).size,'unidades'],[st.geo?1:GEOS.length,st.geo?'geografia':'geografias'],[PERIODS.length,'ciclos semestrais'],
+    [g.length,'auditorias'],[new Set(g.map(r=>r.u)).size,'unidades'],[st.geo?1:GEOS.length,st.geo?'geografia':'geografias'],[PERIODS.length,PERIODS.length===1?'ciclo semestral':'ciclos semestrais'],
     [byPeriod(g,LP).length,'auditadas em '+pLabel(LP),true]].map(([v,l,h])=>`<div class="hstat${h?' hl':''}"><b>${v}</b><span>${l}</span></div>`).join('');
-  document.getElementById('ctx').innerHTML=st.u?`Unidade: <b>${esc(st.u)}</b> · Geo ${esc(UGEO[st.u]||'—')}`:st.geo?`Geo: <b>${esc(st.geo)}</b>`:'Visão: <b>geral</b>';
+  const per=st.ano||st.sem?` · ${st.ano||'todos os anos'}${st.sem?' · '+(st.sem==='1H'?'H1':'H2'):''}`:'';
+  document.getElementById('ctx').innerHTML=(st.u?`Unidade: <b>${esc(st.u)}</b> · Geo ${esc(UGEO[st.u]||'—')}`:st.geo?`Geo: <b>${esc(st.geo)}</b>`:'Visão: <b>geral</b>')+per;
   V.innerHTML='';TT.hide();
   if(st.tab==='geral')viewGeral();else if(st.tab==='fa')viewFA();else viewCheck(st.tab);
 }
@@ -782,6 +796,7 @@ if(TABS.some(t=>t[0]===hp.get('aba')))st.tab=hp.get('aba');
 if(GEOS.includes(hp.get('geo')))st.geo=hp.get('geo');
 fGeo.value=st.geo;
 if(UNITS.includes(hp.get('u')))st.u=hp.get('u');
+if(YEARS_ALL.map(String).includes(hp.get('ano')))st.ano=hp.get('ano');if(['1H','2H'].includes(hp.get('sem')))st.sem=hp.get('sem');fAno.value=st.ano;fSem.value=st.sem;
 makeCombo(fGeo,'Digite para buscar a Geo…');makeCombo(fUn,'Digite para buscar a unidade…');
 fillUnits();
 render();

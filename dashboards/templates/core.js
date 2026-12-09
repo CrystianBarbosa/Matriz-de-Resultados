@@ -2,8 +2,10 @@
 const DATA = window.__DATA__;
 const R = DATA.recs.map(a => ({ u: a[0], tipo: a[1], geo: a[2], ano: a[3], sem: a[4], p: a[3] + ' ' + a[4],
   dist: a[5], arm: a[6], mte: a[7], man: a[8], amb: a[9] }));
-const PERIODS = [...new Set(R.map(r => r.p))].sort();
-const YEARS = [...new Set(R.map(r => r.ano))].sort();
+let PERIODS = [...new Set(R.map(r => r.p))].sort();
+const PERIODS_ALL = PERIODS.slice();
+let YEARS = [...new Set(R.map(r => r.ano))].sort();
+const YEARS_ALL = YEARS.slice();
 const GEOS = [...new Set(R.map(r => r.geo))].filter(Boolean).sort();
 const TIPOS = [...new Set(R.map(r => r.tipo))].sort();
 const UNITS = [...new Set(R.map(r => r.u))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
