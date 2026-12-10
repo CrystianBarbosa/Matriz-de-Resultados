@@ -34,6 +34,7 @@ ALIAS_PASTA = {
     "CDI SAPUCAIA DO SUL": "CD SAPUCAIA",
     "CDL CAMACARI": "CDR CAMACARI",
     "CD SERGIPE": "CD ARACAJU",
+    "AS GOIANIA": "CD GOIANIA",
     "CD CEARA-CASTELAO": "CD CEARA",
     "CD OLINDA": "CD RECIFE",
 }
@@ -154,13 +155,22 @@ def achar(prs, *keys):
     return None
 
 
+def slide_nivel(prs, chave_titulo):
+    """Slide de 'Considerações' do assunto (Frota/Armazém) que tem selo de nível; ignora evidências e a legenda."""
+    for s in prs.slides:
+        tx = texto_slide(s)
+        if chave_titulo in tx and "EVIDENCIAS" not in tx and "SELOS CRITICIDADE" not in tx and selos(s):
+            return s
+    return None
+
+
 def extrair(pptx):
     prs = Presentation(pptx)
     r, obs = {}, []
-    s = achar(prs, "Frota - Distribui", "Resultado H2")
+    s = slide_nivel(prs, "FROTA - DISTRIBUI")
     r["dist"], o = nivel_h2(s) if s else (None, "slide de Frota não encontrado")
     if o: obs.append("Frota: " + o)
-    s = achar(prs, "Equipamentos - Armaz", "Resultado H2")
+    s = slide_nivel(prs, "EQUIPAMENTOS - ARMAZ")
     r["arm"], o = nivel_h2(s) if s else (None, "")
     if o: obs.append("Armazém: " + o)
     s = achar(prs, "Ader", "Check Minist")
